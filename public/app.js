@@ -5,6 +5,8 @@ class BasketballGame {
     this.gameId = null;
     this.gameState = null;
     this.selectedCard = null;
+    this.roundResultShown = false;
+    this.lastRoundResult = null;
     
     this.init();
   }
@@ -16,7 +18,40 @@ class BasketballGame {
   }
 
   init() {
+    this.bindEvents();
     this.connect();
+  }
+
+  bindEvents() {
+    const self = this;
+
+    document.getElementById('btn-ai').addEventListener('click', () => self.createAIGame());
+    document.getElementById('btn-create').addEventListener('click', () => self.createRoom());
+    document.getElementById('btn-join').addEventListener('click', () => self.showJoinScreen());
+    
+    document.getElementById('btn-rules-main').addEventListener('click', () => self.showRules());
+    document.getElementById('btn-rules-game').addEventListener('click', () => self.showRules());
+    document.getElementById('btn-close-rules').addEventListener('click', () => self.hideRules());
+    document.querySelector('#rules-modal .modal-overlay').addEventListener('click', () => self.hideRules());
+
+    document.getElementById('back-from-create').addEventListener('click', () => self.backToMenu());
+    document.getElementById('back-from-join').addEventListener('click', () => self.backToMenu());
+    document.getElementById('btn-copy-code').addEventListener('click', () => self.copyRoomCode());
+    document.getElementById('btn-join-room').addEventListener('click', () => self.joinRoom());
+
+    document.getElementById('btn-exit-game').addEventListener('click', () => self.leaveGame());
+
+    document.getElementById('btn-continue').addEventListener('click', () => self.closeRoundResult());
+    document.getElementById('btn-back-menu').addEventListener('click', () => self.backToMenu());
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const rulesModal = document.getElementById('rules-modal');
+        if (!rulesModal.classList.contains('hidden')) {
+          self.hideRules();
+        }
+      }
+    });
   }
 
   connect() {
@@ -35,12 +70,16 @@ class BasketballGame {
     };
 
     this.ws.onmessage = (event) => {
-      const message = JSON.parse(event.data);
-      this.handleMessage(message);
+      try {
+        const message = JSON.parse(event.data);
+        this.handleMessage(message);
+      } catch (e) {
+        console.error('消息解析错误:', e);
+      }
     };
 
     this.ws.onclose = () => {
-      console.log('WebSocket 连接关闭');
+      console.log('WebSocket 连接关闭，尝试重连...');
       setTimeout(() => this.connect(), 3000);
     };
 
@@ -52,6 +91,8 @@ class BasketballGame {
   sendMessage(message) {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(message));
+    } else {
+      console.warn('WebSocket 未连接，消息未发送:', message);
     }
   }
 
@@ -101,10 +142,14 @@ class BasketballGame {
     document.querySelectorAll('.screen').forEach(screen => {
       screen.classList.remove('active');
     });
-    document.getElementById(screenId).classList.add('active');
+    const targetScreen = document.getElementById(screenId);
+    if (targetScreen) {
+      targetScreen.classList.add('active');
+    }
   }
 
   showMainMenu() {
+    this.hideAllModals();
     this.showScreen('main-menu');
   }
 
@@ -112,8 +157,9 @@ class BasketballGame {
     this.showScreen('create-room-screen');
   }
 
-  showJoinRoomScreen() {
+  showJoinScreen() {
     this.showScreen('join-room-screen');
+    document.getElementById('room-code-input').focus();
   }
 
   showGameScreen() {
@@ -121,6 +167,7 @@ class BasketballGame {
   }
 
   createAIGame() {
+    console.log('点击人机对战');
     this.sendMessage({
       type: 'createRoom',
       playerId: this.playerId,
@@ -128,7 +175,8 @@ class BasketballGame {
     });
   }
 
-  showCreateRoom() {
+  createRoom() {
+    console.log('点击创建房间');
     this.sendMessage({
       type: 'createRoom',
       playerId: this.playerId,
@@ -136,17 +184,17 @@ class BasketballGame {
     });
   }
 
-  showJoinRoom() {
-    this.showJoinRoomScreen();
-  }
-
   joinRoom() {
-    const roomCode = document.getElementById('room-code-input').value.trim().toUpperCase();
+    const input = document.getElementById('room-code-input');
+    const roomCode = input.value.trim().toUpperCase();
+    
     if (!roomCode) {
       alert('请输入房间号');
+      input.focus();
       return;
     }
 
+    console.log('加入房间:', roomCode);
     this.sendMessage({
       type: 'joinRoom',
       playerId: this.playerId,
@@ -156,29 +204,49 @@ class BasketballGame {
 
   copyRoomCode() {
     const roomCode = document.getElementById('room-code').textContent;
-    navigator.clipboard.writeText(roomCode).then(() => {
-      alert('房间号已复制: ' + roomCode);
-    }).catch(() => {
-      alert('请手动复制房间号: ' + roomCode);
-    });
+    if (roomCode && roomCode !== '--') {
+      navigator.clipboard.writeText(roomCode).then(() => {
+        alert('房间号已复制: ' + roomCode);
+      }).catch(() => {
+        alert('请手动复制房间号: ' + roomCode);
+      });
+    }
   }
 
   backToMenu() {
     this.gameId = null;
     this.gameState = null;
     this.selectedCard = null;
+    this.roundResultShown = false;
+    this.lastRoundResult = null;
     this.showMainMenu();
   }
 
   leaveGame() {
-    if (this.gameId) {
-      this.sendMessage({
-        type: 'leaveRoom',
-        playerId: this.playerId,
-        gameId: this.gameId
-      });
+    if (confirm('确定要退出游戏吗？')) {
+      if (this.gameId) {
+        this.sendMessage({
+          type: 'leaveRoom',
+          playerId: this.playerId,
+          gameId: this.gameId
+        });
+      }
+      this.backToMenu();
     }
-    this.backToMenu();
+  }
+
+  showRules() {
+    document.getElementById('rules-modal').classList.remove('hidden');
+  }
+
+  hideRules() {
+    document.getElementById('rules-modal').classList.add('hidden');
+  }
+
+  hideAllModals() {
+    document.querySelectorAll('.modal').forEach(modal => {
+      modal.classList.add('hidden');
+    });
   }
 
   updateUI() {
@@ -193,28 +261,43 @@ class BasketballGame {
     const opponentPlayer = opponentId ? players[opponentId] : null;
 
     if (myPlayer) {
-      document.getElementById('player-score').textContent = `${myPlayer.score} 分`;
+      document.getElementById('player-score').textContent = myPlayer.score;
+      const maxScore = 15;
+      const playerPercent = Math.min((myPlayer.score / maxScore) * 100, 100);
+      document.getElementById('player-score-fill').style.width = playerPercent + '%';
       this.renderPlayerHand(myPlayer.hand);
     }
 
     if (opponentPlayer) {
       const opponentName = opponentPlayer.isAi ? 'AI' : '对手';
-      document.querySelector('#opponent-area .player-name').textContent = opponentName;
-      document.getElementById('opponent-score').textContent = `${opponentPlayer.score} 分`;
-      this.renderOpponentHand(opponentPlayer.hand.length);
+      document.getElementById('opponent-name').textContent = opponentName;
+      document.getElementById('opponent-avatar').textContent = opponentPlayer.isAi ? '🤖' : '👤';
+      document.getElementById('opponent-score').textContent = opponentPlayer.score;
+      
+      const maxScore = 15;
+      const opponentPercent = Math.min((opponentPlayer.score / maxScore) * 100, 100);
+      document.getElementById('opponent-score-fill').style.width = opponentPercent + '%';
+      
+      this.renderOpponentHand(opponentPlayer.hand ? opponentPlayer.hand.length : 0);
     }
 
-    document.getElementById('round-text').textContent = `回合 ${state.round} / ${state.maxRounds}`;
+    document.getElementById('current-round').textContent = state.round;
 
     this.renderPlayedCards(state.currentPlayedCards, opponentId);
 
-    if (state.state === 'round_end' && state.roundResults.length > 0) {
+    if (state.state === 'round_end' && state.roundResults && state.roundResults.length > 0) {
       const lastResult = state.roundResults[state.roundResults.length - 1];
-      this.showRoundResult(lastResult);
+      if (!this.roundResultShown || JSON.stringify(this.lastRoundResult) !== JSON.stringify(lastResult)) {
+        this.lastRoundResult = lastResult;
+        this.roundResultShown = true;
+        this.showRoundResult(lastResult);
+      }
     }
 
     if (state.state === 'game_end') {
-      this.showGameOver(state, myPlayer, opponentPlayer);
+      setTimeout(() => {
+        this.showGameOver(state, myPlayer, opponentPlayer);
+      }, 500);
     }
   }
 
@@ -226,9 +309,12 @@ class BasketballGame {
       return;
     }
 
+    const self = this;
     hand.forEach(card => {
       const cardEl = this.createCardElement(card);
-      cardEl.addEventListener('click', () => this.selectCard(card.id, cardEl));
+      cardEl.addEventListener('click', () => {
+        self.selectCard(card.id, cardEl);
+      });
       container.appendChild(cardEl);
     });
   }
@@ -274,7 +360,7 @@ class BasketballGame {
   }
 
   selectCard(cardId, cardEl) {
-    if (this.gameState.state !== 'playing') {
+    if (!this.gameState || this.gameState.state !== 'playing') {
       return;
     }
 
@@ -294,8 +380,12 @@ class BasketballGame {
   }
 
   playCard(cardId) {
-    if (!this.gameId) return;
+    if (!this.gameId) {
+      console.warn('没有游戏ID，无法出牌');
+      return;
+    }
 
+    console.log('出牌:', cardId);
     this.sendMessage({
       type: 'playCard',
       playerId: this.playerId,
@@ -307,83 +397,166 @@ class BasketballGame {
   }
 
   renderPlayedCards(playedCards, opponentId) {
-    const playerPlayedContainer = document.getElementById('player-played-card');
-    const opponentPlayedContainer = document.getElementById('opponent-played-card');
-
-    playerPlayedContainer.innerHTML = '';
-    opponentPlayedContainer.innerHTML = '';
+    const playerPlayedContainer = document.getElementById('player-played-slot');
+    const opponentPlayedContainer = document.getElementById('opponent-played-slot');
 
     const myPlayed = playedCards[this.playerId];
     const opponentPlayed = opponentId ? playedCards[opponentId] : null;
+
+    playerPlayedContainer.innerHTML = '';
+    opponentPlayedContainer.innerHTML = '';
 
     if (myPlayed) {
       if (myPlayed.faceDown) {
         const cardEl = document.createElement('div');
         cardEl.className = 'card card-face-down';
-        cardEl.style.width = '90px';
-        cardEl.style.height = '120px';
+        cardEl.style.width = '85px';
+        cardEl.style.height = '115px';
         playerPlayedContainer.appendChild(cardEl);
       } else {
         const cardEl = this.createSmallCardElement(myPlayed);
         playerPlayedContainer.appendChild(cardEl);
       }
+      playerPlayedContainer.classList.add('has-card');
+    } else {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'slot-placeholder';
+      placeholder.textContent = '?';
+      playerPlayedContainer.appendChild(placeholder);
+      playerPlayedContainer.classList.remove('has-card');
     }
 
     if (opponentPlayed) {
       if (opponentPlayed.faceDown) {
         const cardEl = document.createElement('div');
         cardEl.className = 'card card-face-down';
-        cardEl.style.width = '90px';
-        cardEl.style.height = '120px';
+        cardEl.style.width = '85px';
+        cardEl.style.height = '115px';
         opponentPlayedContainer.appendChild(cardEl);
       } else {
         const cardEl = this.createSmallCardElement(opponentPlayed);
         opponentPlayedContainer.appendChild(cardEl);
       }
+      opponentPlayedContainer.classList.add('has-card');
+    } else {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'slot-placeholder';
+      placeholder.textContent = '?';
+      opponentPlayedContainer.appendChild(placeholder);
+      opponentPlayedContainer.classList.remove('has-card');
     }
   }
 
   showRoundResult(result) {
-    const modal = document.getElementById('round-result-modal');
-    const detail = document.getElementById('round-result-detail');
+    const modal = document.getElementById('round-modal');
+    const detail = document.getElementById('round-detail-text');
+    const title = document.getElementById('round-result-title');
+    const emoji = document.getElementById('round-emoji');
+    const header = document.getElementById('round-result-header');
+
+    const playerIds = Object.keys(this.gameState.players);
+    const myId = this.playerId;
+    const opponentId = playerIds.find(id => id !== myId);
+
+    const isMyWin = (result.player1.id === myId && result.player1.points > 0) ||
+                    (result.player2.id === myId && result.player2.points > 0);
+    const isOpponentWin = (result.player1.id === opponentId && result.player1.points > 0) ||
+                          (result.player2.id === opponentId && result.player2.points > 0);
+
+    if (isMyWin) {
+      emoji.textContent = '🎉';
+      title.textContent = '本回合获胜！';
+      header.style.background = 'linear-gradient(135deg, #27ae60, #2ecc71)';
+      header.style.padding = '1rem';
+      header.style.borderRadius = '12px';
+      header.style.marginBottom = '1.5rem';
+    } else if (isOpponentWin) {
+      emoji.textContent = '😔';
+      title.textContent = '本回合失败';
+      header.style.background = 'linear-gradient(135deg, #c0392b, #e74c3c)';
+      header.style.padding = '1rem';
+      header.style.borderRadius = '12px';
+      header.style.marginBottom = '1.5rem';
+    } else {
+      emoji.textContent = '🤝';
+      title.textContent = '本回合平局';
+      header.style.background = 'linear-gradient(135deg, #f39c12, #e67e22)';
+      header.style.padding = '1rem';
+      header.style.borderRadius = '12px';
+      header.style.marginBottom = '1.5rem';
+    }
 
     detail.textContent = result.description;
-    modal.classList.remove('hidden');
-  }
 
-  closeRoundResult() {
-    const modal = document.getElementById('round-result-modal');
-    modal.classList.add('hidden');
-  }
+    const myCardSlot = document.getElementById('round-my-card');
+    const opponentCardSlot = document.getElementById('round-opponent-card');
 
-  showGameOver(state, myPlayer, opponentPlayer) {
-    const modal = document.getElementById('game-over-modal');
-    const title = document.getElementById('game-over-title');
-    const detail = document.getElementById('game-over-detail');
-    const playerScore = document.getElementById('final-player-score');
-    const opponentScore = document.getElementById('final-opponent-score');
+    myCardSlot.innerHTML = '';
+    opponentCardSlot.innerHTML = '';
 
-    playerScore.textContent = `我的分数: ${myPlayer ? myPlayer.score : 0}`;
-    opponentScore.textContent = `对手分数: ${opponentPlayer ? opponentPlayer.score : 0}`;
+    const myCard = result.player1.id === myId ? result.player1.card : result.player2.card;
+    const opponentCard = result.player1.id === opponentId ? result.player1.card : result.player2.card;
 
-    if (state.gameWinner === this.playerId) {
-      title.textContent = '🎉 胜利！';
-      detail.textContent = '恭喜你获得胜利！';
-    } else if (state.gameWinner === 'draw') {
-      title.textContent = '🤝 平局！';
-      detail.textContent = '双方比分相同，平局！';
-    } else {
-      title.textContent = '😔 失败';
-      detail.textContent = '很遗憾，你输了...';
+    if (myCard) {
+      myCardSlot.appendChild(this.createSmallCardElement(myCard));
+    }
+    if (opponentCard) {
+      opponentCardSlot.appendChild(this.createSmallCardElement(opponentCard));
     }
 
     modal.classList.remove('hidden');
   }
 
-  toggleRules() {
-    const rulesContent = document.getElementById('rules-content');
-    rulesContent.classList.toggle('show');
+  closeRoundResult() {
+    const modal = document.getElementById('round-modal');
+    modal.classList.add('hidden');
+    
+    if (this.gameState && this.gameState.state === 'round_end') {
+      this.roundResultShown = true;
+    }
+  }
+
+  showGameOver(state, myPlayer, opponentPlayer) {
+    const modal = document.getElementById('gameover-modal');
+    const title = document.getElementById('gameover-title');
+    const detail = document.getElementById('gameover-detail');
+    const emoji = document.getElementById('gameover-emoji');
+    const header = document.getElementById('gameover-header');
+
+    const myScore = myPlayer ? myPlayer.score : 0;
+    const opponentScore = opponentPlayer ? opponentPlayer.score : 0;
+
+    document.getElementById('final-my-score').textContent = myScore;
+    document.getElementById('final-opponent-score').textContent = opponentScore;
+
+    if (state.gameWinner === this.playerId) {
+      emoji.textContent = '🏆';
+      title.textContent = '恭喜获胜！';
+      detail.textContent = '你赢得了这场比赛！';
+      header.style.background = 'linear-gradient(135deg, #27ae60, #2ecc71)';
+      header.style.padding = '1.5rem';
+      header.style.borderRadius = '16px';
+    } else if (state.gameWinner === 'draw') {
+      emoji.textContent = '🤝';
+      title.textContent = '平局！';
+      detail.textContent = '双方比分相同，平局！';
+      header.style.background = 'linear-gradient(135deg, #f39c12, #e67e22)';
+      header.style.padding = '1.5rem';
+      header.style.borderRadius = '16px';
+    } else {
+      emoji.textContent = '😢';
+      title.textContent = '游戏结束';
+      detail.textContent = '很遗憾，你输了...';
+      header.style.background = 'linear-gradient(135deg, #c0392b, #e74c3c)';
+      header.style.padding = '1.5rem';
+      header.style.borderRadius = '16px';
+    }
+
+    modal.classList.remove('hidden');
   }
 }
 
-const game = new BasketballGame();
+document.addEventListener('DOMContentLoaded', () => {
+  console.log('DOM 加载完成，初始化游戏');
+  window.game = new BasketballGame();
+});

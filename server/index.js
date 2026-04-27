@@ -7,33 +7,52 @@ const GameManager = require('./gameManager');
 const PORT = 3000;
 
 const server = http.createServer((req, res) => {
-  let filePath = '.' + req.url;
-  if (filePath === './') {
-    filePath = './public/index.html';
+  console.log('HTTP 请求:', req.method, req.url);
+  
+  if (req.url === '/favicon.ico') {
+    res.writeHead(204);
+    res.end();
+    return;
   }
+
+  let urlPath = req.url.split('?')[0];
+  let filePath = path.join(__dirname, '..', 'public');
+  
+  if (urlPath === '/' || urlPath === '') {
+    filePath = path.join(filePath, 'index.html');
+  } else {
+    filePath = path.join(filePath, urlPath.substring(1));
+  }
+
+  console.log('文件路径:', filePath);
 
   const extname = String(path.extname(filePath)).toLowerCase();
   const contentTypes = {
-    '.html': 'text/html',
-    '.js': 'text/javascript',
-    '.css': 'text/css',
-    '.json': 'application/json'
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8'
   };
 
   const contentType = contentTypes[extname] || 'application/octet-stream';
 
   fs.readFile(filePath, (error, content) => {
     if (error) {
+      console.error('读取文件错误:', filePath, error.code);
       if (error.code === 'ENOENT') {
         res.writeHead(404);
-        res.end('File not found');
+        res.end('File not found: ' + filePath);
       } else {
         res.writeHead(500);
         res.end('Server Error: ' + error.code);
       }
     } else {
-      res.writeHead(200, { 'Content-Type': contentType });
-      res.end(content, 'utf-8');
+      console.log('文件读取成功:', filePath, '大小:', content.length);
+      res.writeHead(200, { 
+        'Content-Type': contentType,
+        'Content-Length': content.length
+      });
+      res.end(content);
     }
   });
 });
