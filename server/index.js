@@ -1,0 +1,217 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const WebSocket = require('ws');
+const GameManager = require('./gameManager');
+
+const PORT = 3000;
+
+const server = http.createServer((req, res) => {
+  let filePath = '.' + req.url;
+  if (filePath === './') {
+    filePath = './public/index.html';
+  }
+
+  const extname = String(path.extname(filePath)).toLowerCase();
+  const contentTypes = {
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.json': 'application/json'
+  };
+
+  const contentType = contentTypes[extname] || 'application/octet-stream';
+
+  fs.readFile(filePath, (error, content) => {
+    if (error) {
+      if (error.code === 'ENOENT') {
+        res.writeHead(404);
+        res.end('File not found');
+      } else {
+        res.writeHead(500);
+        res.end('Server Error: ' + error.code);
+      }
+    } else {
+      res.writeHead(200, { 'Content-Type': contentType });
+      res.end(content, 'utf-8');
+    }
+  });
+});
+
+const wss = new WebSocket.Server({ server });
+const gameManager = new GameManager();
+
+wss.on('connection', (ws) => {
+  console.log('新玩家连接');
+  let playerId = null;
+  let gameId = null;
+
+  ws.on('message', (data) => {
+    try {
+      const message = JSON.parse(data);
+      handleMessage(ws, message);
+    } catch (error) {
+      console.error('消息解析错误:', error);
+    }
+  });
+
+  ws.on('close', () => {
+    console.log('玩家断开连接');
+    if (playerId && gameId) {
+      gameManager.playerDisconnect(gameId, playerId);
+    }
+  });
+
+  const handleMessage = (ws, message) => {
+    switch (message.type) {
+      case 'join':
+        handleJoin(ws, message);
+        break;
+      case 'createRoom':
+        handleCreateRoom(ws, message);
+        break;
+      case 'joinRoom':
+        handleJoinRoom(ws, message);
+        break;
+      case 'playCard':
+        handlePlayCard(ws, message);
+        break;
+      case 'ready':
+        handleReady(ws, message);
+        break;
+      case 'getGameState':
+        handleGetGameState(ws, message);
+        break;
+      case 'leaveRoom':
+        handleLeaveRoom(ws, message);
+        break;
+    }
+  };
+
+  const handleJoin = (ws, message) => {
+    playerId = message.playerId;
+    if (!playerId) {
+      playerId = generateId();
+    }
+    sendMessage(ws, {
+      type: 'playerId',
+      playerId: playerId
+    });
+  };
+
+  const handleCreateRoom = (ws, message) => {
+    playerId = message.playerId;
+    const roomType = message.roomType || 'ai';
+    const game = gameManager.createGame(playerId, roomType);
+    gameId = game.id;
+
+    sendMessage(ws, {
+      type: 'roomCreated',
+      gameId: gameId,
+      game: game.getState(playerId)
+    });
+  };
+
+  const handleJoinRoom = (ws, message) => {
+    playerId = message.playerId;
+    gameId = message.gameId;
+
+    const result = gameManager.joinGame(gameId, playerId);
+    if (result.success) {
+      const game = result.game;
+      sendMessage(ws, {
+        type: 'roomJoined',
+        gameId: gameId,
+        game: game.getState(playerId)
+      });
+
+      broadcastGameState(gameId);
+    } else {
+      sendMessage(ws, {
+        type: 'error',
+        message: result.message
+      });
+    }
+  };
+
+  const handlePlayCard = (ws, message) => {
+    playerId = message.playerId;
+    gameId = message.gameId;
+    const cardId = message.cardId;
+
+    const result = gameManager.playCard(gameId, playerId, cardId);
+    if (result.success) {
+      broadcastGameState(gameId);
+    } else {
+      sendMessage(ws, {
+        type: 'error',
+        message: result.message
+      });
+    }
+  };
+
+  const handleReady = (ws, message) => {
+    playerId = message.playerId;
+    gameId = message.gameId;
+
+    const result = gameManager.setReady(gameId, playerId);
+    if (result.success) {
+      broadcastGameState(gameId);
+    } else {
+      sendMessage(ws, {
+        type: 'error',
+        message: result.message
+      });
+    }
+  };
+
+  const handleGetGameState = (ws, message) => {
+    playerId = message.playerId;
+    gameId = message.gameId;
+
+    const game = gameManager.getGame(gameId);
+    if (game) {
+      sendMessage(ws, {
+        type: 'gameState',
+        game: game.getState(playerId)
+      });
+    }
+  };
+
+  const handleLeaveRoom = (ws, message) => {
+    playerId = message.playerId;
+    gameId = message.gameId;
+
+    gameManager.leaveGame(gameId, playerId);
+    gameId = null;
+  };
+
+  const sendMessage = (ws, message) => {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(message));
+    }
+  };
+
+  const broadcastGameState = (gid) => {
+    const game = gameManager.getGame(gid);
+    if (!game) return;
+
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        const state = game.getState(null);
+        client.send(JSON.stringify({
+          type: 'gameUpdate',
+          game: state
+        }));
+      }
+    });
+  };
+});
+
+const generateId = () => {
+  return Math.random().toString(36).substring(2, 15);
+};
+
+server.listen(PORT, () => {
+  console.log(`服务器运行在 http://localhost:${PORT}`);
+});
