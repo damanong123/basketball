@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>篮球抽卡对战</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 主菜单 -->
+    <div id="main-menu" class="screen active">
+      <div class="menu-container">
+        <h1 class="game-title">🏀 篮球抽卡对战</h1>
+        <div class="menu-buttons">
+          <button class="btn btn-primary" onclick="game.createAIGame()">
+            🤖 人机对战
+          </button>
+          <button class="btn btn-secondary" onclick="game.showCreateRoom()">
+            👥 创建房间
+          </button>
+          <button class="btn btn-secondary" onclick="game.showJoinRoom()">
+            🚪 加入房间
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 创建房间 -->
+    <div id="create-room-screen" class="screen">
+      <div class="menu-container">
+        <h2>创建房间</h2>
+        <div class="room-info">
+          <p>房间号: <span id="room-code">--</span></p>
+          <button class="btn btn-secondary" onclick="game.copyRoomCode()">复制房间号</button>
+        </div>
+        <p>等待对手加入...</p>
+        <button class="btn btn-secondary" onclick="game.backToMenu()">返回菜单</button>
+      </div>
+    </div>
+
+    <!-- 加入房间 -->
+    <div id="join-room-screen" class="screen">
+      <div class="menu-container">
+        <h2>加入房间</h2>
+        <div class="input-group">
+          <input type="text" id="room-code-input" placeholder="输入房间号" maxlength="6">
+          <button class="btn btn-primary" onclick="game.joinRoom()">加入</button>
+        </div>
+        <button class="btn btn-secondary" onclick="game.backToMenu()">返回菜单</button>
+      </div>
+    </div>
+
+    <!-- 游戏界面 -->
+    <div id="game-screen" class="screen">
+      <!-- 规则提示 -->
+      <div id="rules-panel" class="rules-panel">
+        <button class="toggle-rules" onclick="game.toggleRules()">📋 规则</button>
+        <div id="rules-content" class="rules-content">
+          <h3>克制关系</h3>
+          <ul class="rules-list">
+            <li>控球后卫 → 被 <span class="counter">中锋</span> 克制</li>
+            <li>得分后卫 → 被 <span class="counter">小前锋</span> 克制</li>
+            <li>大前锋 → 被 <span class="counter">小前锋</span> 克制</li>
+            <li>小前锋 → 被 <span class="counter">控球后卫</span> 克制</li>
+            <li>中锋 → 被 <span class="counter">大前锋</span> 克制</li>
+          </ul>
+          <h3>得分规则</h3>
+          <ul class="rules-list">
+            <li><span class="rarity-red">红色卡</span> → 3分</li>
+            <li><span class="rarity-gold">金色卡</span> → 2分</li>
+            <li><span class="rarity-green">绿色卡</span> → 1分</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 对手区域 -->
+      <div id="opponent-area" class="player-area">
+        <div class="player-header">
+          <span class="player-name">对手</span>
+          <span id="opponent-score" class="player-score">0 分</span>
+        </div>
+        <div id="opponent-hand" class="hand-area">
+          <!-- 对手手牌显示 -->
+        </div>
+        <div id="opponent-played" class="played-area">
+          <div class="played-label">已出牌</div>
+          <div id="opponent-played-card" class="played-card"></div>
+        </div>
+      </div>
+
+      <!-- 中间对战区 -->
+      <div id="battle-area" class="battle-area">
+        <div id="round-info" class="round-info">
+          <span id="round-text">回合 1 / 5</span>
+        </div>
+        <div id="result-area" class="result-area hidden">
+          <div id="result-text" class="result-text"></div>
+        </div>
+      </div>
+
+      <!-- 玩家区域 -->
+      <div id="player-area" class="player-area">
+        <div class="player-header">
+          <span class="player-name">我</span>
+          <span id="player-score" class="player-score">0 分</span>
+        </div>
+        <div id="player-played" class="played-area">
+          <div class="played-label">已出牌</div>
+          <div id="player-played-card" class="played-card"></div>
+        </div>
+        <div id="player-hand" class="hand-area">
+          <!-- 玩家手牌 -->
+        </div>
+      </div>
+
+      <!-- 回合结果 -->
+      <div id="round-result-modal" class="modal hidden">
+        <div class="modal-content">
+          <h2 id="round-result-title">回合结果</h2>
+          <p id="round-result-detail"></p>
+          <button class="btn btn-primary" onclick="game.closeRoundResult()">继续</button>
+        </div>
+      </div>
+
+      <!-- 游戏结束 -->
+      <div id="game-over-modal" class="modal hidden">
+        <div class="modal-content">
+          <h2 id="game-over-title">游戏结束</h2>
+          <p id="game-over-detail"></p>
+          <div class="final-scores">
+            <span id="final-player-score">我的分数: 0</span>
+            <span>VS</span>
+            <span id="final-opponent-score">对手分数: 0</span>
+          </div>
+          <button class="btn btn-primary" onclick="game.backToMenu()">返回菜单</button>
+        </div>
+      </div>
+
+      <!-- 退出按钮 -->
+      <button class="exit-btn" onclick="game.leaveGame()">退出</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
