@@ -511,9 +511,16 @@ class BasketballGame {
     const modal = document.getElementById('round-modal');
     modal.classList.add('hidden');
     
-    if (this.gameState && this.gameState.state === 'round_end') {
-      this.roundResultShown = true;
+    if (this.gameId && this.gameState && this.gameState.state === 'round_end') {
+      console.log('发送确认回合消息');
+      this.sendMessage({
+        type: 'confirmRound',
+        gameId: this.gameId
+      });
     }
+    
+    this.roundResultShown = false;
+    this.lastRoundResult = null;
   }
 
   showGameOver(state, myPlayer, opponentPlayer) {

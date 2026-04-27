@@ -70,6 +70,15 @@ class GameManager {
     return game.setReady(playerId);
   }
 
+  confirmRound(gameId) {
+    const game = this.games.get(gameId);
+    if (!game) {
+      return { success: false, message: '游戏不存在' };
+    }
+
+    return game.confirmRound();
+  }
+
   playerDisconnect(gameId, playerId) {
     this.leaveGame(gameId, playerId);
   }

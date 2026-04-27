@@ -95,6 +95,9 @@ wss.on('connection', (ws) => {
       case 'playCard':
         handlePlayCard(ws, message);
         break;
+      case 'confirmRound':
+        handleConfirmRound(ws, message);
+        break;
       case 'ready':
         handleReady(ws, message);
         break;
@@ -119,10 +122,13 @@ wss.on('connection', (ws) => {
   };
 
   const handleCreateRoom = (ws, message) => {
+    console.log('收到创建房间请求:', message);
     playerId = message.playerId;
     const roomType = message.roomType || 'ai';
     const game = gameManager.createGame(playerId, roomType);
     gameId = game.id;
+
+    console.log('房间创建成功，ID:', gameId, '类型:', roomType);
 
     sendMessage(ws, {
       type: 'roomCreated',
@@ -161,6 +167,23 @@ wss.on('connection', (ws) => {
     const result = gameManager.playCard(gameId, playerId, cardId);
     if (result.success) {
       broadcastGameState(gameId);
+    } else {
+      sendMessage(ws, {
+        type: 'error',
+        message: result.message
+      });
+    }
+  };
+
+  const handleConfirmRound = (ws, message) => {
+    console.log('收到确认回合请求:', message);
+    const confirmGameId = message.gameId;
+    
+    const result = gameManager.confirmRound(confirmGameId);
+    console.log('确认回合结果:', result);
+    
+    if (result.success) {
+      broadcastGameState(confirmGameId);
     } else {
       sendMessage(ws, {
         type: 'error',

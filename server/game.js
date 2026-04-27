@@ -127,14 +127,20 @@ class Game {
 
     this.roundResults.push(roundResult);
     this.state = GameState.ROUND_END;
+  }
 
-    setTimeout(() => {
-      if (this.round >= this.maxRounds) {
-        this.endGame();
-      } else {
-        this.startNewRound();
-      }
-    }, 2000);
+  confirmRound() {
+    if (this.state !== GameState.ROUND_END) {
+      return { success: false, message: '不在回合结束状态' };
+    }
+
+    if (this.round >= this.maxRounds) {
+      this.endGame();
+    } else {
+      this.startNewRound();
+    }
+
+    return { success: true };
   }
 
   startNewRound() {
