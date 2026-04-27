@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NBA 明星抽卡对战</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 背景装饰 -->
+    <div class="bg-pattern"></div>
+    <div class="bg-basketball">
+      <div class="basketball-lines"></div>
+    </div>
+
+    <!-- 主菜单 -->
+    <div id="main-menu" class="screen active">
+      <div class="menu-container">
+        <div class="title-area">
+          <div class="basketball-icon">
+            <div class="ball-lines"></div>
+          </div>
+          <h1 class="game-title">NBA 明星抽卡对战</h1>
+          <p class="subtitle">选择你的明星阵容，征服球场！</p>
+        </div>
+
+        <div class="card-preview">
+          <div class="preview-card card-red">
+            <div class="card-star">⭐</div>
+            <div class="card-name-preview">詹姆斯</div>
+            <div class="card-pos-preview">小前锋</div>
+          </div>
+          <div class="preview-card card-gold">
+            <div class="card-star">⭐⭐</div>
+            <div class="card-name-preview">杜兰特</div>
+            <div class="card-pos-preview">小前锋</div>
+          </div>
+          <div class="preview-card card-green">
+            <div class="card-star">⭐</div>
+            <div class="card-name-preview">东契奇</div>
+            <div class="card-pos-preview">控球后卫</div>
+          </div>
+        </div>
+
+        <div class="menu-buttons">
+          <button class="btn btn-primary btn-ai" id="btn-ai">
+            <span class="btn-icon">🤖</span>
+            <span class="btn-text">人机对战</span>
+          </button>
+          <button class="btn btn-secondary btn-create" id="btn-create">
+            <span class="btn-icon">👥</span>
+            <span class="btn-text">创建房间</span>
+          </button>
+          <button class="btn btn-secondary btn-join" id="btn-join">
+            <span class="btn-icon">🚪</span>
+            <span class="btn-text">加入房间</span>
+          </button>
+        </div>
+
+        <button class="btn-rules" id="btn-rules-main">
+          📋 游戏说明
+        </button>
+      </div>
+    </div>
+
+    <!-- 创建房间 -->
+    <div id="create-room-screen" class="screen">
+      <div class="menu-container">
+        <div class="back-btn" id="back-from-create">← 返回</div>
+        <h2 class="screen-title">🏟️ 创建房间</h2>
+        
+        <div class="room-card">
+          <div class="room-label">你的房间号</div>
+          <div class="room-code-display" id="room-code">--</div>
+          <button class="btn btn-secondary" id="btn-copy-code">
+            📋 复制房间号
+          </button>
+        </div>
+
+        <div class="waiting-info">
+          <div class="waiting-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <p>等待对手加入...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 加入房间 -->
+    <div id="join-room-screen" class="screen">
+      <div class="menu-container">
+        <div class="back-btn" id="back-from-join">← 返回</div>
+        <h2 class="screen-title">🚪 加入房间</h2>
+        
+        <div class="join-card">
+          <div class="input-label">输入房间号</div>
+          <div class="input-group">
+            <input type="text" id="room-code-input" placeholder="ABC123" maxlength="6">
+          </div>
+          <button class="btn btn-primary" id="btn-join-room">
+            加入游戏
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 游戏界面 -->
+    <div id="game-screen" class="screen">
+      <!-- 游戏状态栏 -->
+      <div class="game-status-bar">
+        <div class="status-left">
+          <button class="exit-btn-small" id="btn-exit-game">✕ 退出</button>
+        </div>
+        <div class="status-center">
+          <div class="round-badge">
+            回合 <span id="current-round">1</span> / 5
+          </div>
+        </div>
+        <div class="status-right">
+          <button class="rules-btn-small" id="btn-rules-game">📋</button>
+        </div>
+      </div>
+
+      <!-- 对手区域 -->
+      <div id="opponent-area" class="player-area opponent-section">
+        <div class="player-header-opponent">
+          <div class="player-avatar">
+            <span id="opponent-avatar">🤖</span>
+          </div>
+          <div class="player-info">
+            <span class="player-name" id="opponent-name">对手</span>
+            <div class="score-bar">
+              <div class="score-fill" id="opponent-score-fill" style="width: 0%"></div>
+              <span class="score-text" id="opponent-score">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="opponent-hand" class="hand-area opponent-hand">
+        </div>
+
+        <div class="played-section">
+          <div class="played-label">已出牌</div>
+          <div id="opponent-played-slot" class="played-slot">
+            <div class="slot-placeholder">?</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中间对战区 -->
+      <div class="battle-zone">
+        <div class="vs-badge">VS</div>
+        
+        <div id="round-result-banner" class="round-result-banner hidden">
+          <div class="result-icon" id="result-icon">⚔️</div>
+          <div class="result-text" id="result-text-banner">等待出牌...</div>
+        </div>
+      </div>
+
+      <!-- 玩家区域 -->
+      <div id="player-area" class="player-area player-section">
+        <div class="played-section">
+          <div class="played-label">已出牌</div>
+          <div id="player-played-slot" class="played-slot">
+            <div class="slot-placeholder">?</div>
+          </div>
+        </div>
+
+        <div id="player-hand" class="hand-area player-hand">
+        </div>
+
+        <div class="player-header-me">
+          <div class="player-info">
+            <span class="player-name">我</span>
+            <div class="score-bar">
+              <div class="score-fill" id="player-score-fill" style="width: 0%"></div>
+              <span class="score-text" id="player-score">0</span>
+            </div>
+          </div>
+          <div class="player-avatar me">
+            <span>👤</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 出牌提示 -->
+      <div id="play-hint" class="play-hint">
+        点击手牌出牌
+      </div>
+    </div>
+
+    <!-- 游戏说明弹窗 -->
+    <div id="rules-modal" class="modal hidden">
+      <div class="modal-overlay"></div>
+      <div class="modal-content rules-modal-content">
+        <button class="modal-close" id="btn-close-rules">✕</button>
+        <h2 class="modal-title">🏀 游戏说明</h2>
+
+        <div class="rules-section">
+          <h3>📦 卡牌介绍</h3>
+          <div class="cards-showcase">
+            <div class="rule-card red-card">
+              <div class="rule-card-header">
+                <span class="rarity-badge red">红色卡</span>
+                <span class="points-badge">+3</span>
+              </div>
+              <div class="rule-card-players">
+                <div class="player-chip">汤普森</div>
+                <div class="player-chip">库里</div>
+                <div class="player-chip">字母哥</div>
+                <div class="player-chip">詹姆斯</div>
+                <div class="player-chip">约基奇</div>
+              </div>
+            </div>
+
+            <div class="rule-card gold-card">
+              <div class="rule-card-header">
+                <span class="rarity-badge gold">金色卡</span>
+                <span class="points-badge">+2</span>
+              </div>
+              <div class="rule-card-players">
+                <div class="player-chip">爱德华兹</div>
+                <div class="player-chip">亚历山大</div>
+                <div class="player-chip">浓眉</div>
+                <div class="player-chip">杜兰特</div>
+                <div class="player-chip">恩比德</div>
+              </div>
+            </div>
+
+            <div class="rule-card green-card">
+              <div class="rule-card-header">
+                <span class="rarity-badge green">绿色卡</span>
+                <span class="points-badge">+1</span>
+              </div>
+              <div class="rule-card-players">
+                <div class="player-chip">布克</div>
+                <div class="player-chip">东契奇</div>
+                <div class="player-chip">班凯罗</div>
+                <div class="player-chip">莱昂纳德</div>
+                <div class="player-chip">文班亚马</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rules-section">
+          <h3>⚔️ 克制关系</h3>
+          <div class="all-positions">
+            <div class="position-item">
+              <div class="pos-badge pg">PG</div>
+              <span class="pos-name">控球后卫</span>
+            </div>
+            <div class="position-item">
+              <div class="pos-badge sg">SG</div>
+              <span class="pos-name">得分后卫</span>
+            </div>
+            <div class="position-item">
+              <div class="pos-badge sf">SF</div>
+              <span class="pos-name">小前锋</span>
+            </div>
+            <div class="position-item">
+              <div class="pos-badge pf">PF</div>
+              <span class="pos-name">大前锋</span>
+            </div>
+            <div class="position-item">
+              <div class="pos-badge c">C</div>
+              <span class="pos-name">中锋</span>
+            </div>
+          </div>
+          <div class="counter-diagram">
+            <div class="counter-item">
+              <div class="pos-box pg"><span class="pos-abbr">PG</span> 控球后卫</div>
+              <div class="arrow">→ 被克制 →</div>
+              <div class="pos-box c highlight"><span class="pos-abbr">C</span> 中锋</div>
+            </div>
+            <div class="counter-item">
+              <div class="pos-box sg"><span class="pos-abbr">SG</span> 得分后卫</div>
+              <div class="arrow">→ 被克制 →</div>
+              <div class="pos-box sf highlight"><span class="pos-abbr">SF</span> 小前锋</div>
+            </div>
+            <div class="counter-item">
+              <div class="pos-box pf"><span class="pos-abbr">PF</span> 大前锋</div>
+              <div class="arrow">→ 被克制 →</div>
+              <div class="pos-box sf highlight"><span class="pos-abbr">SF</span> 小前锋</div>
+            </div>
+            <div class="counter-item">
+              <div class="pos-box sf"><span class="pos-abbr">SF</span> 小前锋</div>
+              <div class="arrow">→ 被克制 →</div>
+              <div class="pos-box pg highlight"><span class="pos-abbr">PG</span> 控球后卫</div>
+            </div>
+            <div class="counter-item">
+              <div class="pos-box c"><span class="pos-abbr">C</span> 中锋</div>
+              <div class="arrow">→ 被克制 →</div>
+              <div class="pos-box pf highlight"><span class="pos-abbr">PF</span> 大前锋</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rules-section">
+          <h3>📋 游戏流程</h3>
+          <div class="flow-steps">
+            <div class="flow-step">
+              <span class="step-num">1</span>
+              <span class="step-text">每人抽取5张手牌</span>
+            </div>
+            <div class="flow-step">
+              <span class="step-num">2</span>
+              <span class="step-text">每回合各出一张牌（扣着）</span>
+            </div>
+            <div class="flow-step">
+              <span class="step-num">3</span>
+              <span class="step-text">根据克制关系判断胜负</span>
+            </div>
+            <div class="flow-step">
+              <span class="step-num">4</span>
+              <span class="step-text">胜者获得卡牌对应分数</span>
+            </div>
+            <div class="flow-step">
+              <span class="step-num">5</span>
+              <span class="step-text">5回合后，分高者胜出</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 回合结果弹窗 -->
+    <div id="round-modal" class="modal hidden">
+      <div class="modal-overlay"></div>
+      <div class="modal-content round-modal-content">
+        <div class="round-result-header" id="round-result-header">
+          <span class="result-emoji" id="round-emoji">⚔️</span>
+          <h2 id="round-result-title">回合结果</h2>
+        </div>
+
+        <div class="round-cards-display">
+          <div class="round-card-side">
+            <div class="side-label">我的出牌</div>
+            <div id="round-my-card" class="round-card-slot"></div>
+          </div>
+          <div class="round-vs">VS</div>
+          <div class="round-card-side">
+            <div class="side-label">对手出牌</div>
+            <div id="round-opponent-card" class="round-card-slot"></div>
+          </div>
+        </div>
+
+        <p class="round-detail" id="round-detail-text"></p>
+
+        <button class="btn btn-primary" id="btn-continue">继续</button>
+      </div>
+    </div>
+
+    <!-- 游戏结束弹窗 -->
+    <div id="gameover-modal" class="modal hidden">
+      <div class="modal-overlay"></div>
+      <div class="modal-content gameover-modal-content">
+        <div class="gameover-header" id="gameover-header">
+          <span class="gameover-emoji" id="gameover-emoji">🏆</span>
+          <h2 id="gameover-title">游戏结束</h2>
+        </div>
+
+        <div class="final-scores">
+          <div class="final-score-item me">
+            <span class="final-label">我</span>
+            <span class="final-score" id="final-my-score">0</span>
+          </div>
+          <div class="final-vs">VS</div>
+          <div class="final-score-item opponent">
+            <span class="final-label">对手</span>
+            <span class="final-score" id="final-opponent-score">0</span>
+          </div>
+        </div>
+
+        <p class="gameover-detail" id="gameover-detail"></p>
+
+        <button class="btn btn-primary" id="btn-back-menu">返回菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
